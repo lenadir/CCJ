@@ -61,6 +61,7 @@
     <Compile Include="Models\AppPaths.cs" />
     <Compile Include="Models\CheckResult.cs" />
     <Compile Include="Models\CopyProgress.cs" />
+    <Compile Include="Models\FailedFile.cs" />
     <Compile Include="Models\JobConfig.cs" />
     <Compile Include="Models\JobStatus.cs" />
     <Compile Include="Models\JobsFile.cs" />
@@ -71,6 +72,8 @@
     <Compile Include="Services\CopyProgressMonitor.cs" />
     <Compile Include="Services\CredentialChecker.cs" />
     <Compile Include="Services\Elevation.cs" />
+    <Compile Include="Services\FailedFilesReader.cs" />
+    <Compile Include="Services\FailedFileTracker.cs" />
     <Compile Include="Services\IncrementalLineReader.cs" />
     <Compile Include="Services\JobRepository.cs" />
     <Compile Include="Services\LogReader.cs" />
@@ -83,6 +86,9 @@
     <Compile Include="Services\Validation.cs" />
     <Compile Include="Forms\ConfirmRunForm.cs" />
     <Compile Include="Forms\DataGridViewProgressColumn.cs" />
+    <Compile Include="Forms\FailureCauseChart.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Forms\JobEditorControl.cs">
       <SubType>UserControl</SubType>
     </Compile>

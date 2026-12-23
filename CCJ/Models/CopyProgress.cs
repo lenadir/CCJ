@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -89,6 +90,14 @@ namespace CCJ.Models
 
         /// <summary>Timestamped error lines in the robocopy log. robocopy retries these on its own.</summary>
         public int ErrorLines { get; set; }
+
+        /// <summary>Files robocopy has given up on, plus the one it is retrying. Never null.</summary>
+        public IList<FailedFile> FailedFiles
+        {
+            get { return _failedFiles; }
+            set { _failedFiles = value ?? new FailedFile[0]; }
+        }
+        private IList<FailedFile> _failedFiles = new FailedFile[0];
 
         public int? Attempt { get; set; }
         public int? MaxAttempts { get; set; }

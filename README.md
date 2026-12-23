@@ -115,7 +115,8 @@ banner appears with a **Restart as administrator** button.
   that job.
 - **Jobs** — the editable settings, one box per job, plus the script and log folder, **Add
   another job**, a **Remove job** button per job, and the **Enabled** switch.
-- **Logs** — the last 200 lines of `master.log`, filterable by job.
+- **Logs** — the files that failed to copy in the latest run of each job, with their full paths,
+  then the last 200 lines of `master.log`. Both are filterable by job.
 
 ### Buttons
 
@@ -333,6 +334,21 @@ for running tasks every ~8 seconds, asking Task Scheduler for the state and star
 Known limits: two jobs that share one NAS folder name write indistinguishable log lines, so
 their progress can be mixed up; and the speed and time left are estimates that count only
 finished files.
+
+### Failed files
+
+`FailedFileTracker` reads the per run robocopy log and lists what could not be copied: path,
+error code, Windows message, number of tries. The Logs tab shows the list as text; the Dashboard
+shows a **Failed** count per job and, for the selected job, a chart by cause and a table of paths.
+A run in progress is followed live; otherwise `FailedFilesReader` reads the newest log of each job,
+so runs that happened while CCJ was closed are covered. The script is not changed.
+
+- **A file whose retry worked is not listed.** After an error robocopy writes a "waiting" line if
+  it will retry and a blank line if it gave up, which tells the two apart in any language.
+- **Only the last attempt counts.** The script overwrites the log on each attempt, and each
+  attempt goes over every file again.
+- **Dry runs are left out**, because they copy nothing.
+- robocopy writes its log in the console code page, so a character outside it appears as `?`.
 
 ### Pause, resume and stop
 

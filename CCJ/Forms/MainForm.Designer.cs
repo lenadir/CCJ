@@ -15,6 +15,13 @@ namespace CCJ.Forms
 
         private System.Windows.Forms.DataGridView grid;
         private System.Windows.Forms.Label lblProgressDetail;
+        private System.Windows.Forms.Panel pnlFailures;
+        private System.Windows.Forms.Label lblFailures;
+        private CCJ.Forms.FailureCauseChart chartFailures;
+        private System.Windows.Forms.DataGridView gridFailures;
+        private System.Windows.Forms.Panel pnlFailedLog;
+        private System.Windows.Forms.Label lblFailedLog;
+        private System.Windows.Forms.TextBox txtFailedLog;
 
         private System.Windows.Forms.Panel pnlJobsHeader;
         private System.Windows.Forms.Label lblVoxRoot;
@@ -66,6 +73,13 @@ namespace CCJ.Forms
             this.tabLogs = new System.Windows.Forms.TabPage();
             this.grid = new System.Windows.Forms.DataGridView();
             this.lblProgressDetail = new System.Windows.Forms.Label();
+            this.pnlFailures = new System.Windows.Forms.Panel();
+            this.lblFailures = new System.Windows.Forms.Label();
+            this.chartFailures = new CCJ.Forms.FailureCauseChart();
+            this.gridFailures = new System.Windows.Forms.DataGridView();
+            this.pnlFailedLog = new System.Windows.Forms.Panel();
+            this.lblFailedLog = new System.Windows.Forms.Label();
+            this.txtFailedLog = new System.Windows.Forms.TextBox();
             this.pnlJobsHeader = new System.Windows.Forms.Panel();
             this.lblVoxRoot = new System.Windows.Forms.Label();
             this.txtVoxRoot = new System.Windows.Forms.TextBox();
@@ -149,6 +163,7 @@ namespace CCJ.Forms
             //
             this.tabDashboard.Controls.Add(this.grid);
             this.tabDashboard.Controls.Add(this.lblProgressDetail);
+            this.tabDashboard.Controls.Add(this.pnlFailures);
             this.tabDashboard.Location = new System.Drawing.Point(4, 27);
             this.tabDashboard.Name = "tabDashboard";
             this.tabDashboard.Padding = new System.Windows.Forms.Padding(10);
@@ -190,6 +205,46 @@ namespace CCJ.Forms
             this.lblProgressDetail.Size = new System.Drawing.Size(1032, 84);
             this.lblProgressDetail.TabIndex = 1;
             this.lblProgressDetail.Text = "";
+            //
+            // pnlFailures: only visible when the selected job has failed files
+            //
+            this.pnlFailures.Controls.Add(this.gridFailures);
+            this.pnlFailures.Controls.Add(this.chartFailures);
+            this.pnlFailures.Controls.Add(this.lblFailures);
+            this.pnlFailures.Dock = System.Windows.Forms.DockStyle.Bottom;
+            this.pnlFailures.Name = "pnlFailures";
+            this.pnlFailures.Size = new System.Drawing.Size(1032, 180);
+            this.pnlFailures.TabIndex = 2;
+            this.pnlFailures.Visible = false;
+            //
+            // lblFailures
+            //
+            this.lblFailures.AutoEllipsis = true;
+            this.lblFailures.Dock = System.Windows.Forms.DockStyle.Top;
+            this.lblFailures.Name = "lblFailures";
+            this.lblFailures.Size = new System.Drawing.Size(1032, 28);
+            this.lblFailures.Tag = "error";
+            this.lblFailures.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            //
+            // chartFailures
+            //
+            this.chartFailures.Dock = System.Windows.Forms.DockStyle.Left;
+            this.chartFailures.Name = "chartFailures";
+            this.chartFailures.Size = new System.Drawing.Size(280, 152);
+            //
+            // gridFailures
+            //
+            this.gridFailures.AllowUserToAddRows = false;
+            this.gridFailures.AllowUserToDeleteRows = false;
+            this.gridFailures.AllowUserToResizeRows = false;
+            this.gridFailures.ColumnHeadersHeightSizeMode =
+                System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            this.gridFailures.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.gridFailures.Name = "gridFailures";
+            this.gridFailures.ReadOnly = true;
+            this.gridFailures.RowHeadersVisible = false;
+            this.gridFailures.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
+            this.gridFailures.TabIndex = 0;
             //
             // tabJobs
             //
@@ -291,6 +346,7 @@ namespace CCJ.Forms
             // tabLogs
             //
             this.tabLogs.Controls.Add(this.txtLog);
+            this.tabLogs.Controls.Add(this.pnlFailedLog);
             this.tabLogs.Controls.Add(this.pnlLogToolbar);
             this.tabLogs.Location = new System.Drawing.Point(4, 27);
             this.tabLogs.Name = "tabLogs";
@@ -351,6 +407,35 @@ namespace CCJ.Forms
             this.lblLogPath.TabIndex = 3;
             this.lblLogPath.Text = "-";
             //
+            // pnlFailedLog
+            //
+            this.pnlFailedLog.Controls.Add(this.txtFailedLog);
+            this.pnlFailedLog.Controls.Add(this.lblFailedLog);
+            this.pnlFailedLog.Dock = System.Windows.Forms.DockStyle.Top;
+            this.pnlFailedLog.Name = "pnlFailedLog";
+            this.pnlFailedLog.Padding = new System.Windows.Forms.Padding(0, 0, 0, 8);
+            this.pnlFailedLog.Size = new System.Drawing.Size(1032, 170);
+            this.pnlFailedLog.TabIndex = 1;
+            //
+            // lblFailedLog
+            //
+            this.lblFailedLog.Dock = System.Windows.Forms.DockStyle.Top;
+            this.lblFailedLog.Name = "lblFailedLog";
+            this.lblFailedLog.Size = new System.Drawing.Size(1032, 22);
+            this.lblFailedLog.Text = "Files that failed to copy, latest run of each job";
+            //
+            // txtFailedLog
+            //
+            this.txtFailedLog.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.txtFailedLog.Font = new System.Drawing.Font("Consolas", 9F);
+            this.txtFailedLog.MaxLength = 0;
+            this.txtFailedLog.Multiline = true;
+            this.txtFailedLog.Name = "txtFailedLog";
+            this.txtFailedLog.ReadOnly = true;
+            this.txtFailedLog.ScrollBars = System.Windows.Forms.ScrollBars.Both;
+            this.txtFailedLog.TabIndex = 0;
+            this.txtFailedLog.WordWrap = false;
+            //
             // txtLog
             //
             this.txtLog.BackColor = System.Drawing.Color.White;
@@ -362,7 +447,7 @@ namespace CCJ.Forms
             this.txtLog.ReadOnly = true;
             this.txtLog.ScrollBars = System.Windows.Forms.ScrollBars.Both;
             this.txtLog.Size = new System.Drawing.Size(1032, 415);
-            this.txtLog.TabIndex = 1;
+            this.txtLog.TabIndex = 2;
             this.txtLog.WordWrap = false;
             //
             // pnlButtons

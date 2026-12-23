@@ -56,6 +56,7 @@
     <Compile Include="CopyProgressModelTests.cs" />
     <Compile Include="CopyProgressMonitorTests.cs" />
     <Compile Include="DialogLayoutTests.cs" />
+    <Compile Include="FailedFilesTests.cs" />
     <Compile Include="IncrementalLineReaderTests.cs" />
     <Compile Include="JobRepositoryTests.cs" />
     <Compile Include="JobsFileTests.cs" />

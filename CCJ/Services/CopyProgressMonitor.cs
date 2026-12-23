@@ -110,6 +110,7 @@ namespace CCJ.Services
 
         private string _logPath;
         private IncrementalLineReader _reader;
+        private FailedFileTracker _failures = new FailedFileTracker();
 
         // Counts for the current robocopy attempt, plus what earlier attempts of the same run got done.
         private long _filesDone;
@@ -150,9 +151,7 @@ namespace CCJ.Services
             _masterPath = Path.Combine(run.LogsDir ?? "", "master.log");
 
             // The script names its log FOLDER_yyyy-MM-dd_HH-mm-ss.log.
-            _logNameRegex = new Regex(
-                "^" + Regex.Escape(_folder) + @"_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.log$",
-                RegexOptions.IgnoreCase | RegexOptions.Compiled);
+            _logNameRegex = FailedFilesReader.LogNameRegex(_folder);
 
             if (run.PrePlan != null)
             {
@@ -428,8 +427,9 @@ namespace CCJ.Services
                 {
                     if (!_copyStartedAt.HasValue) _copyStartedAt = now;
 
-                    // A new file line means the previous file is finished.
-                    if (_currentName != null)
+                    // A new file line means the previous file is finished, unless an error came
+                    // in between: then it failed, or this very line is its retry.
+                    if (_currentName != null && !_failures.CurrentFileFailed)
                     {
                         _filesDone++;
                         _bytesDone += _currentBytes;
@@ -439,6 +439,9 @@ namespace CCJ.Services
                     _currentBytes = line.Size;
                     _currentSince = now;
                 }
+
+                // Last, because the check above needs to know how the previous file ended.
+                _failures.Add(raw, line);
             }
         }
 
@@ -457,6 +460,9 @@ namespace CCJ.Services
             _currentName = null;
             _currentBytes = 0;
             _flushed = false;
+
+            // Every attempt goes over all files again, so only the newest one says what failed.
+            _failures = new FailedFileTracker();
         }
 
         /// <summary>On SUCCESS the file in flight has finished too.</summary>
@@ -467,8 +473,11 @@ namespace CCJ.Services
 
             if (_currentName != null)
             {
-                _filesDone++;
-                _bytesDone += _currentBytes;
+                if (!_failures.CurrentFileFailed)
+                {
+                    _filesDone++;
+                    _bytesDone += _currentBytes;
+                }
                 _currentName = null;
                 _currentBytes = 0;
             }
@@ -534,6 +543,7 @@ namespace CCJ.Services
             p.MaxAttempts = master.MaxAttempts;
             p.LogFile = _logPath;
             p.ErrorLines = _carryErrors + _errors;
+            p.FailedFiles = _failures.Snapshot();
 
             p.FilesDone = FilesDoneNow;
             p.BytesDone = BytesDoneNow;

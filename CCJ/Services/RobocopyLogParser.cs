@@ -33,6 +33,9 @@ namespace CCJ.Services
 
         /// <summary>False when the size came from an abbreviation such as "3.3 m".</summary>
         public bool SizeIsExact { get; set; }
+
+        /// <summary>True for a file or folder that exists only on the destination.</summary>
+        public bool IsExtra { get; set; }
     }
 
     /// <summary>
@@ -78,6 +81,8 @@ namespace CCJ.Services
             string last = fields[fields.Length - 1];
             if (last.Length == 0) return result;
 
+            result.IsExtra = fields[1].Trim().StartsWith("*", StringComparison.Ordinal);
+
             if (last.EndsWith("\\", StringComparison.Ordinal))
             {
                 result.Kind = LogLineKind.Directory;
@@ -91,10 +96,7 @@ namespace CCJ.Services
             bool exact;
             if (!TryParseSize(fields[fields.Length - 2].Trim(), out size, out exact)) return result;
 
-            string kindText = fields[1].Trim();
-            result.Kind = kindText.StartsWith("*", StringComparison.Ordinal)
-                ? LogLineKind.ExtraFile
-                : LogLineKind.File;
+            result.Kind = result.IsExtra ? LogLineKind.ExtraFile : LogLineKind.File;
             result.Name = last;
             result.Size = size;
             result.SizeIsExact = exact;

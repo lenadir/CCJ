@@ -59,7 +59,7 @@ The password is used only to register the tasks with Windows. CCJ does not store
 |---|---|
 | **Dashboard** | One row per job: source, destination, whether it is enabled, whether the task exists, a **progress bar** while a backup runs, next run, last run, last result, and the most recent log line for that job. Details of the selected job appear under the grid. |
 | **Jobs** | The editable settings (section 2), one box per job, plus **Add another job** and the **Enabled** switch. |
-| **Logs** | The last 200 lines of `master.log`, with a filter per job and a **Refresh** button. |
+| **Logs** | The files that failed to copy in the latest run of each job, with their full paths, then the last 200 lines of `master.log`, with a filter per job and a **Refresh** button. |
 
 **Select a job by clicking its row on the Dashboard.** *Start copy*, *Pause*, *Stop* and
 *Test (dry run)* all act on the selected row.
@@ -131,6 +131,12 @@ you are logged off.
 **…see what happened on the last run?**
 Dashboard → *Last result* column, and the *Last log line* column. For detail, Logs tab, or
 **Open logs** and read `<Folder>_<timestamp>.log` for a specific run.
+
+**…see which files failed to copy?**
+Logs tab → the list at the top gives every failed file with its full path and the reason. On the
+Dashboard, the **Failed** column counts them; click the job to see a chart of the causes and the
+list of files. *Gave up* means robocopy used all its retries, *Retrying* means it is still
+trying, and *Interrupted* means the run ended before the retries did.
 
 **…update things after changing my Windows password?**
 Press **Save** and re-enter the new password when prompted. The tasks will not run until you do.

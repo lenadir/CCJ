@@ -69,6 +69,12 @@ namespace CCJ.Forms
             get { return _dark ? Color.FromArgb(255, 138, 128) : Color.Firebrick; }
         }
 
+        /// <summary>The bars of the failed files chart.</summary>
+        public static Color FailureBar
+        {
+            get { return Color.FromArgb(208, 59, 59); }
+        }
+
         public static Color WarningText
         {
             get { return _dark ? Color.FromArgb(252, 196, 110) : Color.DarkOrange; }

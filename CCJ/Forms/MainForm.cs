@@ -23,7 +23,14 @@ namespace CCJ.Forms
         private readonly ConnectivityChecker _connectivity = new ConnectivityChecker();
         private readonly CredentialChecker _credentials = new CredentialChecker();
         private readonly LogReader _logs = new LogReader();
+        private readonly FailedFilesReader _failureLogs = new FailedFilesReader();
         private readonly ProgressService _progress;
+
+        /// <summary>What failed in the latest run of each job, by job key.</summary>
+        private Dictionary<string, FailureReport> _failures =
+            new Dictionary<string, FailureReport>(StringComparer.OrdinalIgnoreCase);
+        private FailureReport _shownFailures;
+        private int _failureScan;
 
         private const string NoProgressText =
             "Select a job to see how far it has got. A backup that is running, including a scheduled " +
@@ -158,13 +165,24 @@ namespace CCJ.Forms
             progress.Width = 250;
             this.grid.Columns.Add(progress);
 
+            AddColumn("Failed", "Failed", 60);
             AddColumn("NextRun", "Next run", 110);
             AddColumn("LastRun", "Last run", 110);
             AddColumn("LastResult", "Last result", 150);
             AddColumn("LastLog", "Last log line for this job", 420);
+
+            AddColumn(this.gridFailures, "Path", "Failed file", 480);
+            AddColumn(this.gridFailures, "Reason", "Reason", 380);
+            AddColumn(this.gridFailures, "Tries", "Tries", 50);
+            AddColumn(this.gridFailures, "State", "State", 90);
         }
 
         private void AddColumn(string name, string header, int width)
+        {
+            AddColumn(this.grid, name, header, width);
+        }
+
+        private static void AddColumn(DataGridView target, string name, string header, int width)
         {
             DataGridViewTextBoxColumn column = new DataGridViewTextBoxColumn();
             column.Name = name;
@@ -172,7 +190,7 @@ namespace CCJ.Forms
             column.Width = width;
             column.ReadOnly = true;
             column.SortMode = DataGridViewColumnSortMode.NotSortable;
-            this.grid.Columns.Add(column);
+            target.Columns.Add(column);
         }
 
         private void BindFile()
@@ -425,6 +443,7 @@ namespace CCJ.Forms
                         job.Enabled ? "yes" : "no",
                         job.IsBlank ? "-" : (status.TaskExists ? (status.TaskEnabled ? "enabled" : "disabled") : "missing"),
                         progress,
+                        "-",
                         status.NextRunText,
                         status.LastRunText,
                         status.LastResultText,
@@ -457,6 +476,8 @@ namespace CCJ.Forms
                 SelectRow(selectedKey);
                 UpdateProgressDetail();
                 UpdateRunButtons();
+                ShowFailuresOnDashboard();
+                LoadFailures();
             }
             catch (Exception ex)
             {
@@ -750,6 +771,7 @@ namespace CCJ.Forms
 
             UpdateProgressDetail();
             UpdateRunButtons();
+            ApplyLiveFailures(progress);
 
             if (!progress.IsActive)
             {
@@ -807,6 +829,149 @@ namespace CCJ.Forms
         {
             UpdateProgressDetail();
             UpdateRunButtons();
+            ShowFailuresOnDashboard();
+        }
+
+        // ---------------------------------------------------------------- failed files
+
+        /// <summary>
+        /// Reads the newest robocopy log of every job in the background, because a log can be large.
+        /// This is how the failures of a run that happened while CCJ was closed are found.
+        /// </summary>
+        private async void LoadFailures()
+        {
+            int scan = ++_failureScan;
+            string logsDir = _file.LogsDir;
+            Dictionary<string, string> folders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JobConfig job in _file.Jobs)
+            {
+                if (!job.IsBlank) folders[job.Key] = job.NasFolder;
+            }
+
+            Dictionary<string, FailureReport> found = await Task.Run(
+                new Func<Dictionary<string, FailureReport>>(delegate { return ReadFailures(logsDir, folders); }))
+                .ConfigureAwait(true);
+
+            // A newer scan is on its way, or the window has closed.
+            if (IsDisposed || scan != _failureScan) return;
+
+            // A run in progress is followed live, which is newer than what was just read.
+            foreach (string key in folders.Keys)
+            {
+                FailureReport live = LiveFailures(_progress.Latest(key));
+                if (live != null && live.Active) found[key] = live;
+            }
+
+            _failures = found;
+            ShowFailures();
+        }
+
+        private Dictionary<string, FailureReport> ReadFailures(string logsDir, Dictionary<string, string> folders)
+        {
+            Dictionary<string, FailureReport> found =
+                new Dictionary<string, FailureReport>(StringComparer.OrdinalIgnoreCase);
+            foreach (KeyValuePair<string, string> job in folders)
+            {
+                try
+                {
+                    FailureReport report = _failureLogs.ReadLatest(logsDir, job.Value);
+                    if (report != null) found[job.Key] = report;
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Warn("Could not look for failed files of " + job.Key + ": " + ex.Message);
+                }
+            }
+            return found;
+        }
+
+        /// <summary>Null for a dry run, which copies nothing, and before robocopy has a log.</summary>
+        private static FailureReport LiveFailures(CopyProgress progress)
+        {
+            if (progress == null || progress.IsDryRun || progress.LogFile == null) return null;
+            return new FailureReport(progress.LogFile, progress.FailedFiles, progress.IsActive);
+        }
+
+        private void ApplyLiveFailures(CopyProgress progress)
+        {
+            FailureReport live = LiveFailures(progress);
+            if (live == null) return;
+
+            FailureReport known;
+            if (_failures.TryGetValue(progress.Key, out known) && live.SameAs(known)) return;
+
+            _failures[progress.Key] = live;
+            ShowFailures();
+        }
+
+        /// <summary>The Logs tab first, then the Dashboard, both from the same reports.</summary>
+        private void ShowFailures()
+        {
+            ShowFailuresInLog();
+            ShowFailuresOnDashboard();
+        }
+
+        private void ShowFailuresInLog()
+        {
+            JobConfig only = FilteredJob();
+            StringBuilder text = new StringBuilder();
+
+            foreach (JobConfig job in _file.Jobs)
+            {
+                if (only != null && !ReferenceEquals(only, job)) continue;
+
+                FailureReport report;
+                if (_failures.TryGetValue(job.Key, out report))
+                    text.AppendLine(report.ToText(job.Key));
+            }
+
+            string shown = text.Length == 0 ? "No robocopy log yet." : text.ToString().TrimEnd();
+            if (this.txtFailedLog.Text != shown) this.txtFailedLog.Text = shown;
+        }
+
+        private void ShowFailuresOnDashboard()
+        {
+            foreach (DataGridViewRow row in this.grid.Rows)
+            {
+                FailureReport report;
+                DataGridViewCell cell = row.Cells["Failed"];
+                bool known = _failures.TryGetValue(Convert.ToString(row.Tag), out report);
+                bool any = known && report.Files.Count > 0;
+
+                cell.Value = known ? report.Files.Count.ToString("N0") : "-";
+                cell.Style.ForeColor = any ? Theme.ErrorText : Color.Empty;
+            }
+
+            string key = SelectedKeyQuietly();
+            FailureReport selected = null;
+            if (key != null) _failures.TryGetValue(key, out selected);
+            if (selected != null && selected.Files.Count == 0) selected = null;
+
+            this.pnlFailures.Visible = selected != null;
+
+            // Unchanged: leave the list alone, so its scroll position and selection survive.
+            if (selected == null || selected.SameAs(_shownFailures))
+            {
+                if (selected == null) _shownFailures = null;
+                return;
+            }
+            _shownFailures = selected;
+
+            this.lblFailures.Text = selected.Summary(key);
+            this.chartFailures.SetFiles(selected.Files);
+
+            List<DataGridViewRow> rows = new List<DataGridViewRow>();
+            foreach (FailedFile file in selected.Files)
+            {
+                DataGridViewRow row = new DataGridViewRow();
+                row.CreateCells(this.gridFailures, file.Path, file.ReasonText, file.Tries, selected.StateOf(file));
+                row.Cells[0].ToolTipText = file.Path;
+                row.Cells[1].ToolTipText = file.ReasonText;
+                rows.Add(row);
+            }
+            this.gridFailures.Rows.Clear();
+            this.gridFailures.Rows.AddRange(rows.ToArray());
+            this.gridFailures.ClearSelection();
         }
 
         // ---------------------------------------------------------------- start a copy
@@ -1269,6 +1434,13 @@ namespace CCJ.Forms
 
         // ---------------------------------------------------------------- logs
 
+        /// <summary>The job picked in the filter, or null for all jobs.</summary>
+        private JobConfig FilteredJob()
+        {
+            int index = this.cmbLogFilter.SelectedIndex;
+            return index > 0 && index <= _file.Jobs.Count ? _file.Jobs[index - 1] : null;
+        }
+
         private void RefreshLogView()
         {
             string master = CollectFromUi().MasterLogPath;
@@ -1277,12 +1449,8 @@ namespace CCJ.Forms
             try
             {
                 string[] filter = new string[0];
-                if (this.cmbLogFilter.SelectedIndex > 0 &&
-                    this.cmbLogFilter.SelectedIndex <= _file.Jobs.Count)
-                {
-                    JobConfig job = _file.Jobs[this.cmbLogFilter.SelectedIndex - 1];
-                    filter = new string[] { job.Key, job.NasFolder, job.JobName };
-                }
+                JobConfig job = FilteredJob();
+                if (job != null) filter = new string[] { job.Key, job.NasFolder, job.JobName };
 
                 string[] lines = _logs.ReadLastLines(master, LogReader.DefaultLineCount, filter);
 
@@ -1309,11 +1477,13 @@ namespace CCJ.Forms
         private void btnRefreshLog_Click(object sender, EventArgs e)
         {
             RefreshLogView();
+            LoadFailures();
         }
 
         private void cmbLogFilter_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (_loading) return;
+            ShowFailuresInLog();
             RefreshLogView();
         }
 
